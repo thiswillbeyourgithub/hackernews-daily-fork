@@ -1,27 +1,14 @@
 const { Octokit } = require("@octokit/core");
-const { createAppAuth } = require("@octokit/auth-app");
 
-let secrets = {};
-
-try {
-  secrets = require('../secret.js');
-} catch (error) {
-  console.log('no secret json, on github action')
-}
-
+// Use GITHUB_TOKEN, which GitHub Actions provides automatically.
+// This token can create and lock issues on the repo the workflow runs on.
+// No GitHub App registration or secrets needed, works on any fork.
 const octokit = new Octokit({
-  authStrategy: createAppAuth,
-  auth: {
-    id: 75833,
-    installationId: 11101003,
-    clientId: "Iv1.8d2f7d117f535668",
-    clientSecret: process.env.clientSecret ? process.env.clientSecret : secrets.clientSecret,
-    privateKey: process.env.privateKey ? process.env.privateKey : secrets.privateKey,
-  },
+  auth: process.env.GITHUB_TOKEN,
 });
 
 const open = async ({owner, repo, title, body}) => {
-  try {    
+  try {
     console.log('opening issue');
     const res = await octokit.request('POST /repos/{owner}/{repo}/issues', {
       owner,
@@ -52,9 +39,3 @@ module.exports = {
   open,
   lock,
 }
-
-// lock({
-//   owner: 'headllines',
-//   repo: 'hackernews-daily',
-//   issueNumber: 39,
-// });
