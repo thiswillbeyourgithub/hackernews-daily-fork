@@ -179,7 +179,7 @@ const formatQNPost = (story, index) => {
   }
   const metricsStr = metrics.length > 0 ? `\`${metrics.join(' ')}\` ` : '';
 
-  const pointsStr = story.points !== null ? `👍 ${story.points}` : '';
+  const pointsStr = story.points !== null ? `▪ ${story.points}` : '';
   const authorStr = story.author ? ` by [${story.author}](https://news.ycombinator.com/user?id=${story.author})` : '';
   const ageStr = story.age ? ` ${shortTime(story.age)}` : '';
 
@@ -198,7 +198,7 @@ const formatPost = (obj, index) => {
   const domainStr = domain ? ` (${domain})` : '';
 
   return `${index + 1}. **[${title}](${url})**${domainStr}
-👍 ${points} by [${author}](https://news.ycombinator.com/user?id=${author}) ${shortTime(timeago.format(created_at))}
+▪ ${points} by [${author}](https://news.ycombinator.com/user?id=${author}) ${shortTime(timeago.format(created_at))}
 [${num_comments} comments](https://news.ycombinator.com/item?id=${objectID})
 `;
 };
