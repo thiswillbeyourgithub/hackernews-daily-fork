@@ -2,9 +2,10 @@ name: hackernews-daily-top
 
 on:
   schedule:
-  # 6:30 UTC = 7:30 AM Paris time in winter (CET), 8:30 AM in summer (CEST).
-  # GitHub Actions cron only supports UTC, no DST handling.
-  - cron: "30 6 * * *"
+  # Fires at 5:30 UTC year-round. A sleep step below adjusts for DST:
+  # - Summer (CEST, UTC+2): 5:30 UTC = 7:30 AM Paris, no sleep needed.
+  # - Winter (CET, UTC+1): 5:30 UTC = 6:30 AM Paris, sleep 1h then run at 6:30 UTC = 7:30 AM Paris.
+  - cron: "30 5 * * *"
   # Allow manual triggering from the Actions tab for testing
   workflow_dispatch:
 
@@ -25,6 +26,28 @@ jobs:
     - name: npm install
       run: npm install --only=prod
       working-directory: .
+    # Sleep until 7:30 AM Paris time. The cron fires at 5:30 UTC.
+    # We detect the current Paris UTC offset via Intl (which encodes the
+    # exact EU DST rules: last Sunday of March/October at 01:00 UTC).
+    # Offset 120 min = CEST (summer), already at 7:30 AM, no sleep.
+    # Offset 60 min = CET (winter), need to wait 1h to reach 7:30 AM.
+    # DST transitions happen at 01:00-02:00 UTC, well before 5:30 UTC,
+    # so the offset is always stable for the day when this step runs.
+    - name: Sleep until 7:30 AM Paris time
+      run: |
+        OFFSET=$(node -e "
+          const now = new Date();
+          const utc = new Date(now.toLocaleString('en-US', { timeZone: 'UTC' }));
+          const paris = new Date(now.toLocaleString('en-US', { timeZone: 'Europe/Paris' }));
+          console.log(Math.round((paris - utc) / 60000));
+        ")
+        echo "Paris UTC offset: ${OFFSET} minutes"
+        if [ "$OFFSET" -eq 60 ]; then
+          echo "Winter time (CET). Sleeping 60 minutes to reach 7:30 AM Paris..."
+          sleep 3600
+        else
+          echo "Summer time (CEST). Already at 7:30 AM Paris, no sleep needed."
+        fi
     - name: fetch
       run: node index.js
       working-directory: .
