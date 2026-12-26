@@ -2,7 +2,9 @@ name: hackernews-daily-top
 
 on:
   schedule:
-  - cron: "1 0 * * *"
+  # 6:30 UTC = 7:30 AM Paris time in winter (CET), 8:30 AM in summer (CEST).
+  # GitHub Actions cron only supports UTC, no DST handling.
+  - cron: "30 6 * * *"
   # Allow manual triggering from the Actions tab for testing
   workflow_dispatch:
 
