@@ -3,6 +3,8 @@ name: hackernews-daily-top
 on:
   schedule:
   - cron: "1 0 * * *"
+  # Allow manual triggering from the Actions tab for testing
+  workflow_dispatch:
 
 # Grant the GITHUB_TOKEN permission to create and lock issues.
 # Without this, the token is read-only and issue creation fails.
