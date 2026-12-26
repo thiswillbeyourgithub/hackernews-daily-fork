@@ -27,4 +27,9 @@ const run = async (date) => {
 }
 
 run(new Date())
-  .catch(err => {throw err});
+  .catch(err => {
+    console.error(err);
+    // Exit non-zero so the GitHub Actions step is marked as failed.
+    // Node.js 12 doesn't do this automatically for unhandled rejections.
+    process.exit(1);
+  });
