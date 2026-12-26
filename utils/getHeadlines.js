@@ -149,8 +149,22 @@ const fetchQualityNews = async () => {
   }
 };
 
+// Convert a timeago string like "5 hours ago" to a compact form like "5h".
+// Handles minutes, hours, days, months, years.
+const shortTime = (str) => {
+  if (!str) return '';
+  return str
+    .replace(/\s*minutes?\s*ago/, 'm')
+    .replace(/\s*hours?\s*ago/, 'h')
+    .replace(/\s*days?\s*ago/, 'd')
+    .replace(/\s*months?\s*ago/, 'mo')
+    .replace(/\s*years?\s*ago/, 'y')
+    .replace(/just now/, 'now');
+};
+
 // Format a Quality News story as a markdown list item.
-// Includes upvoteRate and rank delta metrics that QN provides.
+// Layout: title+domain on line 1, QN metrics+upvotes+author+time on line 2,
+// comments link on line 3. Uses emoji for upvotes and compact time format.
 const formatQNPost = (story, index) => {
   const domainStr = story.domain ? ` (${story.domain})` : '';
 
@@ -163,19 +177,20 @@ const formatQNPost = (story, index) => {
     const arrow = story.rankDeltaDir === 'over' ? '▲' : '▼';
     metrics.push(`${arrow}${story.rankDelta}`);
   }
-  const metricsStr = metrics.length > 0 ? ` \`${metrics.join(' ')}\`` : '';
+  const metricsStr = metrics.length > 0 ? `\`${metrics.join(' ')}\` ` : '';
 
-  const pointsStr = story.points !== null ? `${story.points} points` : '';
+  const pointsStr = story.points !== null ? `👍 ${story.points}` : '';
   const authorStr = story.author ? ` by [${story.author}](https://news.ycombinator.com/user?id=${story.author})` : '';
-  const ageStr = story.age ? ` ${story.age}` : '';
-  const commentsStr = `[${story.numComments} comments](https://news.ycombinator.com/item?id=${story.objectID})`;
+  const ageStr = story.age ? ` ${shortTime(story.age)}` : '';
 
-  return `${index + 1}. **[${story.title}](${story.url})**${domainStr}${metricsStr}
-${pointsStr}${authorStr}${ageStr} | ${commentsStr}
+  return `${index + 1}. **[${story.title}](${story.url})**${domainStr}
+${metricsStr}${pointsStr}${authorStr}${ageStr}
+[${story.numComments} comments](https://news.ycombinator.com/item?id=${story.objectID})
 `;
 };
 
 // Format a single Algolia post as a markdown list item.
+// Same layout as formatQNPost but without QN metrics.
 const formatPost = (obj, index) => {
   let { title, created_at, url, author, points, objectID, num_comments } = obj;
   if(!url) url = `https://news.ycombinator.com/item?id=${objectID}`;
@@ -183,7 +198,8 @@ const formatPost = (obj, index) => {
   const domainStr = domain ? ` (${domain})` : '';
 
   return `${index + 1}. **[${title}](${url})**${domainStr}
-${points} points by [${author}](https://news.ycombinator.com/user?id=${author}) ${timeago.format(created_at)} | [${num_comments} comments](https://news.ycombinator.com/item?id=${objectID})
+👍 ${points} by [${author}](https://news.ycombinator.com/user?id=${author}) ${shortTime(timeago.format(created_at))}
+[${num_comments} comments](https://news.ycombinator.com/item?id=${objectID})
 `;
 };
 
@@ -236,15 +252,9 @@ const getHeadlines = async (date) => {
   // --- Build the issue body ---
   const parts = [];
 
-  // Header explaining the two lists
-  parts.push(`> **List 1** is a real-time snapshot from [Quality News](https://news.social-protocols.org/best), showing their quality-adjusted ranking. \`×N\` = upvoteRate (how much more/less likely users upvoted vs average). \`▲N\` = ranked higher than raw score (boosted), \`▼N\` = ranked lower (penalized by flags/moderators).`);
-  parts.push(`>`);
-  parts.push(`> **List 2** shows posts from the last 24 hours (via Algolia) that are not currently on Quality News /best.`);
-  parts.push('');
-
   // List 1: Quality News top 20
   if (qnTop20.length > 0) {
-    parts.push('## Top 20 on Quality News (current snapshot)');
+    parts.push('## Top 20 on Quality News');
     parts.push('');
     parts.push(qnTop20.map((s, i) => formatQNPost(s, i)).join('\n'));
     parts.push('');
