@@ -1,6 +1,16 @@
 const axios = require('axios');
 const timeago = require('timeago.js');
 
+// Extract a clean domain (without www.) from a URL for display purposes.
+// Returns null if the URL is invalid.
+const getDomain = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+};
+
 const getHeadlines = async (date) => {
   console.log('start fetching headlines')
   try {
@@ -15,8 +25,10 @@ const getHeadlines = async (date) => {
       .map((obj, i) => {
         let { title, created_at, url, author, points, objectID, num_comments } = obj;
         if(!url) url = `https://news.ycombinator.com/item?id=${objectID}`;
+        const domain = getDomain(url);
+        const domainStr = domain ? ` (${domain})` : '';
 
-        return `${i + 1}. **[${title}](${url})**
+        return `${i + 1}. **[${title}](${url})**${domainStr}
 ${points} points by [${author}](https://news.ycombinator.com/user?id=${author}) ${timeago.format(created_at)} | [${num_comments} comments](https://news.ycombinator.com/item?id=${objectID})
 
 `;
