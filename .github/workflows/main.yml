@@ -34,6 +34,9 @@ jobs:
     # DST transitions happen at 01:00-02:00 UTC, well before 5:30 UTC,
     # so the offset is always stable for the day when this step runs.
     - name: Sleep until 7:30 AM Paris time
+      # Only sleep on scheduled runs. Manual triggers (workflow_dispatch)
+      # skip the sleep so testing doesn't take an extra hour.
+      if: github.event_name == 'schedule'
       run: |
         OFFSET=$(node -e "
           const now = new Date();
