@@ -4,6 +4,11 @@ on:
   schedule:
   - cron: "1 0 * * *"
 
+# Grant the GITHUB_TOKEN permission to create and lock issues.
+# Without this, the token is read-only and issue creation fails.
+permissions:
+  issues: write
+
 jobs:
   fetch-top-posts:
     runs-on: ubuntu-latest
@@ -19,9 +24,5 @@ jobs:
     - name: fetch
       run: node index.js
       working-directory: .
-      # for github app auth
       env:
-        clientSecret: ${{ secrets.clientSecret }}
-        privateKey: ${{ secrets.privateKey }}
-        
-        
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
