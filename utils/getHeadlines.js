@@ -42,6 +42,32 @@ const findDangMergeTarget = async (objectID) => {
   }
 };
 
+// Check if a post was killed by HN moderators (flagged, brigaded, spam, etc.)
+// via the official HN Firebase API, which exposes a 'dead' field on each item.
+// Returns true if the post is dead, false otherwise.
+// Fails open (returns false) on fetch errors to avoid silently dropping posts.
+const checkIfDead = async (objectID) => {
+  try {
+    const res = await axios.get(`https://hacker-news.firebaseio.com/v0/item/${objectID}.json`);
+    return res.data.dead === true || res.data.deleted === true;
+  } catch (error) {
+    console.log(`Failed to check dead status for ${objectID}: ${error.message}`);
+    return false;
+  }
+};
+
+// Format a single post as a markdown list item.
+const formatPost = (obj, index) => {
+  let { title, created_at, url, author, points, objectID, num_comments } = obj;
+  if(!url) url = `https://news.ycombinator.com/item?id=${objectID}`;
+  const domain = getDomain(url);
+  const domainStr = domain ? ` (${domain})` : '';
+
+  return `${index + 1}. **[${title}](${url})**${domainStr}
+${points} points by [${author}](https://news.ycombinator.com/user?id=${author}) ${timeago.format(created_at)} | [${num_comments} comments](https://news.ycombinator.com/item?id=${objectID})
+`;
+};
+
 const getHeadlines = async (date) => {
   console.log('start fetching headlines')
   try {
@@ -50,40 +76,44 @@ const getHeadlines = async (date) => {
     // 1 hour before start of the date (save missed posts)
     const startTime = Math.round(new Date(date).getTime() / 1000) - (25 * 60 * 60);
 
-    // Fetch 30 candidates to have buffer after filtering out dang-merged duplicates.
-    // The Algolia default hitsPerPage is 20, so we need to ask for more explicitly.
-    const res = await axios.get(`https://hn.algolia.com/api/v1/search?numericFilters=created_at_i>${startTime},created_at_i<${endTime}&hitsPerPage=30`);
+    // Fetch 40 candidates to have buffer after filtering out dang-merged
+    // duplicates and moderator-killed posts. We need at least 20 survivors
+    // for the main list plus up to 5 for the flagged list.
+    const res = await axios.get(`https://hn.algolia.com/api/v1/search?numericFilters=created_at_i>${startTime},created_at_i<${endTime}&hitsPerPage=40`);
     const candidates = res.data.hits;
 
-    // Check each candidate for dang merge comments in parallel to keep it fast.
+    // Check each candidate for dang merge comments AND dead status in parallel.
     const checks = await Promise.all(
       candidates.map(async (obj) => ({
         ...obj,
-        mergeTarget: await findDangMergeTarget(obj.objectID)
+        mergeTarget: await findDangMergeTarget(obj.objectID),
+        isDead: await checkIfDead(obj.objectID)
       }))
     );
 
-    // Filter out posts that dang marked as duplicates, then take top 20.
-    const top20Objs = checks
-      .filter(obj => !obj.mergeTarget)
-      .slice(0, 20);
+    // Separate into three groups:
+    // - merged: dang marked as duplicate (excluded entirely)
+    // - flagged: killed by moderators (shown separately, up to 5)
+    // - active: neither merged nor dead (main list, top 20)
+    const active = checks.filter(obj => !obj.mergeTarget && !obj.isDead);
+    const flagged = checks.filter(obj => !obj.mergeTarget && obj.isDead);
 
-    const contents = top20Objs
-      .map((obj, i) => {
-        let { title, created_at, url, author, points, objectID, num_comments } = obj;
-        if(!url) url = `https://news.ycombinator.com/item?id=${objectID}`;
-        const domain = getDomain(url);
-        const domainStr = domain ? ` (${domain})` : '';
+    const top20 = active.slice(0, 20);
+    const top5Flagged = flagged.slice(0, 5);
 
-        return `${i + 1}. **[${title}](${url})**${domainStr}
-${points} points by [${author}](https://news.ycombinator.com/user?id=${author}) ${timeago.format(created_at)} | [${num_comments} comments](https://news.ycombinator.com/item?id=${objectID})
+    const mainContents = top20
+      .map((obj, i) => formatPost(obj, i))
+      .join('\n');
 
-`;
-      })
-      .join('');
+    let flaggedContents = '';
+    if (top5Flagged.length > 0) {
+      flaggedContents = `\n---\n\n**Killed by moderators** (flagged, brigaded, or rule violations):\n\n` +
+        top5Flagged
+          .map((obj, i) => formatPost(obj, i))
+          .join('\n');
+    }
 
-
-    return contents;
+    return mainContents + flaggedContents;
   } catch (error) {
     console.log(error);
     throw error
