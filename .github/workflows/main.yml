@@ -5,7 +5,9 @@ on:
   # Fires at 5:30 UTC year-round. A sleep step below adjusts for DST:
   # - Summer (CEST, UTC+2): 5:30 UTC = 7:30 AM Paris, no sleep needed.
   # - Winter (CET, UTC+1): 5:30 UTC = 6:30 AM Paris, sleep 1h then run at 6:30 UTC = 7:30 AM Paris.
-  - cron: "30 5 * * *"
+  # The explicit 0-6 range covers every day, exactly like '*', while
+  # giving GitHub a new cron expression to register on the default branch.
+  - cron: "30 5 * * 0-6"
   # Allow manual triggering from the Actions tab for testing
   workflow_dispatch:
 
